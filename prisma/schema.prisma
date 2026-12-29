@@ -1,0 +1,361 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum Role {
+  USER
+  DUDHAGHAR_ADMIN
+  SUPERADMIN
+}
+
+enum OrderStatus {
+  CONFIRMED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  COD
+  UPI
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum SubscriptionFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELLED
+}
+
+enum DiscountType {
+  PERCENT
+  FLAT
+}
+
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  RESOLVED
+}
+
+// ==========================================
+// USERS & DUDHAGHAR SHOPS
+// ==========================================
+
+model User {
+  id           String   @id @default(cuid())
+  name         String   @db.VarChar(120)
+  email        String   @unique @db.VarChar(191)
+  phone        String   @db.VarChar(20)
+  passwordHash String   @db.VarChar(255)
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  addresses     Address[]
+  orders        Order[]
+  subscriptions Subscription[]
+  reviews       ProductReview[]
+  dudhaghars    Dudhaghar[]     @relation("DudhagharOwner")
+
+  @@index([role])
+  @@index([phone])
+}
+
+model Dudhaghar {
+  id              String   @id @default(cuid())
+  name            String   @db.VarChar(150)
+  slug            String   @unique @db.VarChar(160)
+  ownerId         String
+  phone           String   @db.VarChar(20)
+  email           String?  @db.VarChar(191)
+  address         String   @db.Text
+  city            String   @db.VarChar(100)
+  state           String   @db.VarChar(100)
+  pincode         String   @db.VarChar(10)
+  servicePincodes Json?
+  isActive        Boolean  @default(true)
+  isVerified      Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  owner         User           @relation("DudhagharOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  products      Product[]
+  orders        Order[]
+  subscriptions Subscription[]
+
+  @@index([ownerId])
+  @@index([pincode])
+  @@index([isActive, isVerified])
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String   @db.VarChar(60)
+  fullName  String   @db.VarChar(120)
+  phone     String   @db.VarChar(20)
+  houseNo   String   @db.VarChar(150)
+  street    String   @db.VarChar(150)
+  area      String   @db.VarChar(120)
+  city      String   @db.VarChar(100)
+  state     String   @db.VarChar(100)
+  pincode   String   @db.VarChar(10)
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([pincode])
+}
+
+// ==========================================
+// CATALOG: CATEGORIES, PRODUCTS & REVIEWS
+// ==========================================
+
+model Category {
+  id          String   @id @default(cuid())
+  slug        String   @unique @db.VarChar(100)
+  name        String   @db.VarChar(120)
+  shortName   String   @db.VarChar(80)
+  description String   @db.Text
+  image       String   @db.VarChar(255)
+  showOnHome  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products Product[]
+}
+
+model Product {
+  id               String   @id @default(cuid())
+  slug             String   @unique @db.VarChar(150)
+  dudhagharId      String?
+  categoryId       String
+  name             String   @db.VarChar(150)
+  productType      String   @db.VarChar(80)
+  price            Int
+  originalPrice    Int?
+  unit             String   @db.VarChar(30)
+  availableQty     Int      @default(0)
+  inStock          Boolean  @default(true)
+  featured         Boolean  @default(false)
+  badges           Json?
+  rating           Decimal  @default(4.8) @db.Decimal(2, 1)
+  reviewCount      Int      @default(0)
+  shortDescription String   @db.VarChar(300)
+  description      String   @db.Text
+  image            String   @db.VarChar(255)
+  gallery          Json?
+  nutrition        Json?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  dudhaghar  Dudhaghar?      @relation(fields: [dudhagharId], references: [id], onDelete: SetNull)
+  category   Category        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  sizes      ProductSize[]
+  reviews    ProductReview[]
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([dudhagharId])
+  @@index([featured, inStock])
+}
+
+model ProductSize {
+  id            String  @id @default(cuid())
+  productId     String
+  label         String  @db.VarChar(40)
+  price         Int
+  originalPrice Int?
+  sortOrder     Int     @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, label])
+  @@index([productId])
+}
+
+model ProductReview {
+  id           String   @id @default(cuid())
+  productId    String
+  userId       String?
+  reviewerName String   @db.VarChar(120)
+  rating       Int
+  comment      String   @db.Text
+  createdAt    DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([userId])
+}
+
+// ==========================================
+// COUPONS & ORDERS
+// ==========================================
+
+model Coupon {
+  id        String       @id @default(cuid())
+  code      String       @unique @db.VarChar(40)
+  type      DiscountType
+  value     Int
+  minOrder  Int          @default(0)
+  label     String       @db.VarChar(180)
+  isActive  Boolean      @default(true)
+  expiresAt DateTime?
+  createdAt DateTime     @default(now())
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  orderNumber       String        @unique @db.VarChar(40)
+  userId            String?
+  dudhagharId       String?
+  customerName      String        @db.VarChar(120)
+  customerPhone     String        @db.VarChar(20)
+  customerEmail     String        @db.VarChar(191)
+  deliveryAddress   String        @db.Text
+  deliveryDate      DateTime
+  estimatedDelivery DateTime?
+  deliverySlot      String        @db.VarChar(60)
+  instructions      String?       @db.Text
+  paymentMethod     PaymentMethod @default(COD)
+  paymentStatus     PaymentStatus @default(PENDING)
+  status            OrderStatus   @default(CONFIRMED)
+  couponCode        String?       @db.VarChar(40)
+  subtotal          Int
+  deliveryFee       Int           @default(0)
+  discount          Int           @default(0)
+  total             Int
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user      User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  dudhaghar Dudhaghar?  @relation(fields: [dudhagharId], references: [id], onDelete: SetNull)
+  items     OrderItem[]
+
+  @@index([userId])
+  @@index([dudhagharId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String?
+  productName String  @db.VarChar(150)
+  size        String  @db.VarChar(40)
+  quantity    Int
+  unitPrice   Int
+  image       String  @db.VarChar(255)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ==========================================
+// SUBSCRIPTIONS
+// ==========================================
+
+model SubscriptionPlan {
+  id             String   @id @default(cuid())
+  slug           String   @unique @db.VarChar(100)
+  name           String   @db.VarChar(120)
+  subtitle       String   @db.VarChar(255)
+  badge          String?  @db.VarChar(60)
+  popular        Boolean  @default(false)
+  defaultProduct String   @db.VarChar(120)
+  defaultQty     String   @db.VarChar(30)
+  dailyPrice     Int
+  weeklyPrice    Int
+  monthlyPrice   Int
+  savingsLabel   Json?
+  benefits       Json?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                 String                @id @default(cuid())
+  subscriptionNumber String                @unique @db.VarChar(40)
+  userId             String
+  dudhagharId        String?
+  planId             String
+  planName           String                @db.VarChar(120)
+  productName        String                @db.VarChar(120)
+  quantity           String                @db.VarChar(30)
+  frequency          SubscriptionFrequency
+  startDate          DateTime
+  nextDelivery       DateTime?
+  timeSlot           String                @db.VarChar(60)
+  price              Int
+  status             SubscriptionStatus    @default(ACTIVE)
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dudhaghar Dudhaghar?       @relation(fields: [dudhagharId], references: [id], onDelete: SetNull)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([dudhagharId])
+  @@index([status])
+}
+
+// ==========================================
+// MARKETING & SUPPORT
+// ==========================================
+
+model ContactInquiry {
+  id        String        @id @default(cuid())
+  name      String        @db.VarChar(120)
+  email     String        @db.VarChar(191)
+  phone     String        @db.VarChar(20)
+  subject   String        @db.VarChar(200)
+  message   String        @db.Text
+  status    InquiryStatus @default(NEW)
+  createdAt DateTime      @default(now())
+
+  @@index([status])
+}
+
+model NewsletterSubscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique @db.VarChar(191)
+  createdAt DateTime @default(now())
+}

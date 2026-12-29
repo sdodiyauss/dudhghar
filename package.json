@@ -1,0 +1,35 @@
+{
+  "name": "dudhghar-website",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:generate": "prisma generate",
+    "db:push": "prisma db push",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio"
+  },
+  "prisma": {
+    "seed": "node prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "bcryptjs": "^3.0.3",
+    "bootstrap": "^5.3.3",
+    "framer-motion": "^12.4.7",
+    "jose": "^6.3.1",
+    "lucide-react": "^0.475.0",
+    "mariadb": "^3.5.6",
+    "next": "^15.2.0",
+    "prisma": "^7.10.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "swiper": "^11.2.4",
+    "zod": "^4.6.7"
+  }
+}
